@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import time
 import unittest
@@ -16,6 +17,9 @@ class TestDeviceConnection(BaseAppTestCase):
 
     def test_get_bundle_id_returns_wda_identifier(self):
         self.mock_device.installation.iter_installed.return_value = [
+            {
+                "CFBundleIdentifier": "com.apple.system.without_display_name",
+            },
             {
                 "CFBundleDisplayName": "Safari",
                 "CFBundleIdentifier": "com.apple.mobilesafari",
@@ -72,6 +76,30 @@ class TestDeviceConnection(BaseAppTestCase):
 
         usb_client_cls.assert_not_called()
 
+    def test_lazy_device_and_client_initialization_for_wsgi_usage(self):
+        app_module.device = None
+        app_module.client = None
+        lazy_device = MagicMock()
+        lazy_device.installation.iter_installed.return_value = [
+            {
+                "CFBundleDisplayName": "WebDriverAgentRunner-Runner",
+                "CFBundleIdentifier": "com.example.wda.Runner",
+            }
+        ]
+        lazy_client = MagicMock()
+
+        with patch.object(
+            app_module.tidevice, "Device", return_value=lazy_device
+        ) as device_cls, patch.object(
+            app_module.wda, "USBClient", return_value=lazy_client
+        ) as client_cls:
+            resolved_client = app_module._get_client()
+
+        self.assertIs(resolved_client, lazy_client)
+        self.assertIs(app_module._get_device(), lazy_device)
+        device_cls.assert_called_once_with()
+        client_cls.assert_called_once_with(wda_bundle_id="com.example.wda.Runner")
+
 
 class TestWebUIAndConfig(BaseAppTestCase):
     """Tests for index page rendering and repository configuration files."""
@@ -88,6 +116,8 @@ class TestWebUIAndConfig(BaseAppTestCase):
             'id="connect-stream"',
             'id="main-send"',
             'id="size-range"',
+            'for="main-send"',
+            'for="size-range"',
             "lock",
             "home",
             "rotation",
@@ -104,11 +134,19 @@ class TestWebUIAndConfig(BaseAppTestCase):
         self.assertIn("udid", config)
         self.assertIn("wda_bundle_id", config)
 
+    def test_root_requirements_txt_includes_runtime_dependencies(self):
+        req_path = os.path.join(REPO_ROOT, "requirements.txt")
+        with open(req_path, "r", encoding="utf-8") as fh:
+            content = fh.read()
+
+        for pkg in ("facebook-wda", "Flask", "Flask-Cors", "logzero", "Pillow", "tidevice"):
+            self.assertIn(pkg, content)
+
 
 class TestRemoteStream(BaseAppTestCase):
     """Tests for screen stream port forwarding (/remote)."""
 
-    def test_remote_starts_tidevice_relay_for_requested_port(self):
+    def test_remote_starts_tidevice_relay_without_shell_for_requested_port(self):
         mock_proc = MagicMock()
         with patch.object(
             app_module.subprocess, "Popen", return_value=mock_proc
@@ -120,11 +158,10 @@ class TestRemoteStream(BaseAppTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.get_data(as_text=True), "remote screen")
         popen_mock.assert_called_once_with(
-            "tidevice relay 8200 9100",
-            shell=True,
-            stdout=subprocess.PIPE,
+            ["tidevice", "relay", "8200", "9100"],
+            stdout=subprocess.DEVNULL,
         )
-        mock_proc.communicate.assert_called_once_with()
+        mock_proc.communicate.assert_not_called()
 
     def test_remote_supports_custom_port(self):
         mock_proc = MagicMock()
@@ -132,15 +169,25 @@ class TestRemoteStream(BaseAppTestCase):
             app_module.subprocess, "Popen", return_value=mock_proc
         ) as popen_mock:
             response = self.web_client.post(
-                "/remote", data={"data": json.dumps({"text": "9250"})}
+                "/remote", data={"data": json.dumps({"text": " 9250 "})}
             )
 
         self.assertEqual(response.status_code, 200)
         popen_mock.assert_called_once_with(
-            "tidevice relay 9250 9100",
-            shell=True,
-            stdout=subprocess.PIPE,
+            ["tidevice", "relay", "9250", "9100"],
+            stdout=subprocess.DEVNULL,
         )
+
+    def test_remote_rejects_invalid_or_unsafe_ports(self):
+        for bad_port in ("8200; rm -rf /", "not-a-port", "0", "65536", "", True):
+            with patch.object(app_module.subprocess, "Popen") as popen_mock:
+                response = self.web_client.post(
+                    "/remote", data={"data": json.dumps({"text": bad_port})}
+                )
+
+            self.assertEqual(response.status_code, 400)
+            self.assertEqual(response.get_data(as_text=True), "invalid port")
+            popen_mock.assert_not_called()
 
 
 class TestTouchControl(BaseAppTestCase):
@@ -200,7 +247,8 @@ class TestDeviceOperations(BaseAppTestCase):
         self.assertEqual(resp2.status_code, 200)
         self.assertEqual(self.mock_client.orientation, "PORTRAIT")
 
-    def test_screenshot_converts_to_rgb_and_saves_timestamped_png(self):
+    def test_screenshot_creates_dir_converts_to_rgb_and_saves_png(self):
+        shutil.rmtree(os.path.join(self._temp_dir.name, "screenshot"))
         fixed_time = time.struct_time((2026, 12, 3, 16, 40, 5, 3, 337, 0))
         expected_file = os.path.join(
             self._temp_dir.name, "screenshot", "2026-12-03-16-40-05.png"

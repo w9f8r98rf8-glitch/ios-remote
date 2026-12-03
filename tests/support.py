@@ -151,7 +151,6 @@ class BaseAppTestCase(unittest.TestCase):
         overrides = {
             "device": self.mock_device,
             "client": self.mock_client,
-            "cmds": {"remote": "tidevice relay {0} 9100"},
             "path": self._temp_dir.name,
         }
         for name, value in overrides.items():

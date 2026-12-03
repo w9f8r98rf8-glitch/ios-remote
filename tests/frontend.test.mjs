@@ -47,19 +47,23 @@ function createFrontendHarness() {
     },
     "#main-send": {
       value: "",
-      handlers: {},
+      keydownListeners: [],
       val(next) {
         if (next === undefined) return this.value;
         this.value = next;
         return this;
       },
-      focus(fn) {
-        this.handlers.focus = fn;
+      focus() {
         return this;
       },
       keydown(fn) {
-        this.handlers.keydown = fn;
+        this.keydownListeners.push(fn);
         return this;
+      },
+      triggerKeydown(evt) {
+        for (const fn of this.keydownListeners) {
+          fn(evt);
+        }
       },
     },
     "#size-range": {
@@ -130,7 +134,7 @@ function createFrontendHarness() {
   return { ajaxCalls, elements, remoteElement };
 }
 
-test("clicking remote screen without dragging posts normalized /click coordinates", () => {
+test("clicking remote screen without dragging posts normalized /click and clears handlers", () => {
   const { ajaxCalls, remoteElement } = createFrontendHarness();
 
   const prevent = remoteElement.onmousedown({ offsetX: 210, offsetY: 420 });
@@ -138,24 +142,30 @@ test("clicking remote screen without dragging posts normalized /click coordinate
   remoteElement.onmouseup();
 
   assert.equal(ajaxCalls.length, 1);
-  assert.equal(ajaxCalls[0].url, "http://localhost:5000/click");
+  assert.equal(ajaxCalls[0].url, "/click");
   assert.equal(ajaxCalls[0].type, "POST");
+  assert.equal(ajaxCalls[0].dataType, undefined);
   assert.deepEqual(JSON.parse(ajaxCalls[0].data.data), {
     disX: "0.50",
     disY: "0.50",
   });
+  assert.equal(remoteElement.onmousemove, null);
+  assert.equal(remoteElement.onmouseup, null);
 });
 
 test("dragging on remote screen posts normalized /drag start and end coordinates", () => {
   const { ajaxCalls, remoteElement } = createFrontendHarness();
 
   remoteElement.onmousedown({ offsetX: 50, offsetY: 620 });
+  const initialMouseUp = remoteElement.onmouseup;
   remoteElement.onmousemove({ offsetX: 50, offsetY: 220 });
+  assert.equal(remoteElement.onmouseup, initialMouseUp);
   remoteElement.onmouseup();
 
   assert.equal(ajaxCalls.length, 1);
-  assert.equal(ajaxCalls[0].url, "http://localhost:5000/drag");
+  assert.equal(ajaxCalls[0].url, "/drag");
   assert.equal(ajaxCalls[0].type, "POST");
+  assert.equal(ajaxCalls[0].dataType, undefined);
   assert.deepEqual(JSON.parse(ajaxCalls[0].data.data), {
     disX: "0.10",
     disY: "0.75",
@@ -163,27 +173,31 @@ test("dragging on remote screen posts normalized /drag start and end coordinates
     toY: "0.25",
   });
   assert.equal(remoteElement.onmousemove, null);
+  assert.equal(remoteElement.onmouseup, null);
 });
 
-test("keyboard shortcuts in #main-send trigger /send, /backspace, and /enter", () => {
+test("keyboard shortcuts in #main-send register once and trigger /send, /backspace, /enter", () => {
   const { ajaxCalls, elements } = createFrontendHarness();
   const mainSend = elements["#main-send"];
 
-  mainSend.handlers.focus();
+  assert.equal(mainSend.keydownListeners.length, 1);
 
   mainSend.value = "hello ios";
-  mainSend.handlers.keydown({ keyCode: 13, ctrlKey: 1, shiftKey: 0 });
-  assert.equal(ajaxCalls[0].url, "http://localhost:5000/send");
+  mainSend.triggerKeydown({ keyCode: 13, ctrlKey: true, shiftKey: false });
+  assert.equal(ajaxCalls.length, 1);
+  assert.equal(ajaxCalls[0].url, "/send");
   assert.deepEqual(JSON.parse(ajaxCalls[0].data.data), { text: "hello ios" });
   assert.equal(mainSend.value, "");
 
-  mainSend.handlers.keydown({ keyCode: 8, ctrlKey: 1, shiftKey: 0 });
-  assert.equal(ajaxCalls[1].url, "http://localhost:5000/backspace");
+  mainSend.triggerKeydown({ keyCode: 8, ctrlKey: true, shiftKey: false });
+  assert.equal(ajaxCalls.length, 2);
+  assert.equal(ajaxCalls[1].url, "/backspace");
   assert.equal(ajaxCalls[1].type, "POST");
 
   mainSend.value = "unsent";
-  mainSend.handlers.keydown({ keyCode: 13, ctrlKey: 0, shiftKey: 1 });
-  assert.equal(ajaxCalls[2].url, "http://localhost:5000/enter");
+  mainSend.triggerKeydown({ keyCode: 13, ctrlKey: false, shiftKey: true });
+  assert.equal(ajaxCalls.length, 3);
+  assert.equal(ajaxCalls[2].url, "/enter");
   assert.equal(ajaxCalls[2].type, "POST");
   assert.equal(mainSend.value, "");
 });
@@ -195,7 +209,7 @@ test("connect button relays port via /remote and updates #remote stream src", ()
   elements["#connect-stream"].handlers.click();
 
   assert.equal(ajaxCalls.length, 1);
-  assert.equal(ajaxCalls[0].url, "http://localhost:5000/remote");
+  assert.equal(ajaxCalls[0].url, "/remote");
   assert.deepEqual(JSON.parse(ajaxCalls[0].data.data), { text: "9123" });
   assert.equal(remoteElement.attributes.src, "http://127.0.0.1:9123");
 });
@@ -203,14 +217,14 @@ test("connect button relays port via /remote and updates #remote stream src", ()
 test("control buttons trigger expected POST endpoints", () => {
   const { ajaxCalls, elements } = createFrontendHarness();
   const expected = [
-    [".home", "http://localhost:5000/home"],
-    [".lock", "http://localhost:5000/lock"],
-    [".screenshot", "http://localhost:5000/screenshot"],
-    [".reboot", "http://localhost:5000/reboot"],
-    [".rotation", "http://localhost:5000/rotation"],
+    [".home", "/home"],
+    [".lock", "/lock"],
+    [".screenshot", "/screenshot"],
+    [".reboot", "/reboot"],
+    [".rotation", "/rotation"],
   ];
 
-  for (const [selector, url] of expected) {
+  for (const [selector] of expected) {
     elements[selector].handlers.click();
   }
 

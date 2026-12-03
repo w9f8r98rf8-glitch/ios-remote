@@ -16,6 +16,78 @@
       "created_at": "2026-12-03T16:35:49.961Z",
       "sender": "ios",
       "is_cancelled": false
+    },
+    {
+      "id": "d0e318de-47e6-42f2-8804-6ca23803aa6a",
+      "role": "agent",
+      "content": "Added unit and contract tests covering the main backend and frontend features of `ios-remote`.\n\n### Files Added\n- [tests/__init__.py](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/tests/__init__.py) — test package marker.\n- [tests/support.py](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/tests/support.py) — shared `BaseAppTestCase` fixture that isolates mocked `device`, `client`, `cmds`, and temporary `path` globals on [app.py](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/app.py), plus fallback `sys.modules` shims for missing third-party packages (`flask`, `flask_cors`, `wda`, `tidevice`, `logzero`) so the suite runs in bare Python environments as well as environments with `Flask` installed.\n- [tests/test_app.py](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/tests/test_app.py) — 22 `unittest` cases covering:\n  - **Device discovery & connection**: `_get_bundle_id` (matching `WebDriverAgentRunner-Runner`, missing bundle error) and `connect_device` (`wda.USBClient` instantiation and error propagation).\n  - **Web UI & config**: `GET /` rendering [static/index.html](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/static/index.html) and [device.json](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/device.json) structure (`udid`, `wda_bundle_id`).\n  - **Screen stream relay**: `POST /remote` launching `tidevice relay <port> 9100` via `subprocess.Popen`.\n  - **Touch control**: `POST /click` (`client.click`) and `POST /drag` (`client.swipe`) float coordinate forwarding.\n  - **Device operations**: `POST /home` (`com.apple.springboard` launch + `PORTRAIT` reset), `POST /lock`, `POST /rotation` (`PORTRAIT` ↔ `LANDSCAPE` toggle), `POST /screenshot` (RGB conversion + timestamped PNG save), and `POST /reboot`.\n  - **Keyboard & text input**: `POST /send`, `POST /backspace`, and `POST /enter`.\n  - **Route validation**: `405` on `GET` requests to `POST`-only routes, `404` on unknown routes, and error handling for missing/invalid JSON `data` payloads.\n- [tests/frontend.test.mjs](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/tests/frontend.test.mjs) — 6 Node.js (`node:test`) cases testing [static/js/index.js](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/static/js/index.js) with a mocked DOM/jQuery environment (click vs. drag normalization, `Ctrl+Enter` / `Ctrl+Backspace` / `Shift+Enter` shortcuts, `#connect-stream` relay + stream `src` update, control button `POST` calls, and `#size-range` resize updates).\n- [tests/test_frontend.py](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/tests/test_frontend.py) — 3 `unittest` cases verifying HTML/JS/Flask route and selector consistency and running [tests/frontend.test.mjs](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/tests/frontend.test.mjs) via `node --test`.\n\n### Verification\nNote: `flask`, `flask_cors`, `wda`, `tidevice`, and `logzero` are not installed in this environment, so [tests/support.py](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/tests/support.py) used its fallback shims and mocked device/WDA clients, and [tests/frontend.test.mjs](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/tests/frontend.test.mjs) ran against a mocked DOM/jQuery harness.\n\n- `python3 -W error::ResourceWarning -m unittest discover -s tests -v`: **25 tests ran, all 25 passed** (with no skipped tests).\n- `node --test tests/frontend.test.mjs`: **6 tests ran, all 6 passed**.",
+      "status": "completed",
+      "model": "gemini-4-hydrogen-high",
+      "client_type": "gemini-bridge",
+      "parent_message_id": "a20f803e-3396-4e80-bc71-4df1cf163f24",
+      "created_at": "2026-12-03T16:40:08.500Z",
+      "sender": "macOS",
+      "is_cancelled": false
+    },
+    {
+      "id": "0be64b24-8a25-49f1-b09f-6f780716e6f9",
+      "role": "user",
+      "content": "review results",
+      "status": "pending",
+      "model": "gemini-4-hydrogen-high",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-03T16:40:28.861Z",
+      "sender": "ios",
+      "is_cancelled": false
+    },
+    {
+      "id": "278abe00-ce9e-49b6-b950-c6e8f34094d2",
+      "role": "agent",
+      "content": "Reviewed the test suite at commit `b35f1c4`:\n\n### Coverage Review\n- **Backend ([tests/test_app.py](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/tests/test_app.py), 22 tests)**:\n  - **Device connection**: `_get_bundle_id` (matching `WebDriverAgentRunner-Runner`, missing bundle, empty app list) and `connect_device` (`wda.USBClient` instantiation and error propagation).\n  - **Web UI & config**: `GET /` rendering [static/index.html](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/static/index.html) and [device.json](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/device.json) schema keys (`udid`, `wda_bundle_id`).\n  - **Remote relay & touch**: `POST /remote` (`subprocess.Popen` for `tidevice relay <port> 9100`), `POST /click` (`client.click`), and `POST /drag` (`client.swipe(..., duration=0)`).\n  - **Device operations & keyboard**: `POST /home`, `POST /lock`, `POST /rotation`, `POST /screenshot` (RGB conversion + timestamped PNG saved into a temporary directory), `POST /reboot`, `POST /send`, `POST /backspace`, and `POST /enter`.\n  - **Route validation**: `405` for `GET` on all 11 `POST`-only endpoints, `404` for unknown routes, and `TypeError`/`json.JSONDecodeError` for missing or malformed `data` payloads.\n- **Frontend & contracts ([tests/test_frontend.py](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/tests/test_frontend.py) & [tests/frontend.test.mjs](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/tests/frontend.test.mjs), 3 Python tests + 6 Node.js tests)**:\n  - Verifies every AJAX endpoint in [static/js/index.js](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/static/js/index.js) is registered in [app.py](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/app.py) and every referenced DOM ID/class exists in [static/index.html](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/static/index.html).\n  - Exercises click/drag coordinate normalization, keyboard shortcuts (`Ctrl+Enter`, `Ctrl+Backspace`, `Shift+Enter`), stream connect/src update, control button `POST` calls, and `#size-range` resizing in `node:test`.\n\n### Verification & Caveats\n- **Current run**:\n  - `python3 -W error::ResourceWarning -m unittest discover -s tests -v`: **25/25 passed** (`0.081s`, 0 warnings, 0 skipped).\n  - `node --test tests/frontend.test.mjs`: **6/6 passed**.\n- **Scope limits**: Because `flask`, `flask_cors`, `wda`, `tidevice`, and `logzero` are not installed in this environment (and no physical iOS device is attached), [tests/support.py](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/tests/support.py) uses its fallback Flask/dependency shims with mocked `device`, `client`, and `subprocess.Popen`, and [tests/frontend.test.mjs](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/tests/frontend.test.mjs) uses a mocked DOM/jQuery harness. Real `Flask` routing/CORS middleware and live USB/`WebDriverAgent` behavior are not exercised here.",
+      "status": "completed",
+      "model": "gemini-4-hydrogen-high",
+      "client_type": "gemini-bridge",
+      "parent_message_id": "0be64b24-8a25-49f1-b09f-6f780716e6f9",
+      "created_at": "2026-12-03T16:40:56.712Z",
+      "sender": "macOS",
+      "is_cancelled": false
+    },
+    {
+      "id": "62372100-0638-4248-be7a-ccddf9bd8fdc",
+      "role": "user",
+      "content": "review next section",
+      "status": "pending",
+      "model": "gemini-4-hydrogen-high",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-03T16:41:13.614Z",
+      "sender": "ios",
+      "is_cancelled": false
+    },
+    {
+      "id": "6f1b48e9-ba91-4c3c-95a2-9cb08aebbb5f",
+      "role": "agent",
+      "content": "Assuming by \"next section\" you mean the application code and configuration (following the test review), here is a review of the remaining project files. If you meant a different section—such as the `## TODO` items in [README.md](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/README.md#L71-L81)—let me know which one to focus on.\n\n### 1. Backend ([app.py](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/app.py))\n- **Shell injection & blocking in `/remote` ([app.py#L37-L43](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/app.py#L37-L43))**: `subprocess.Popen(cmds['remote'].format(content), shell=True, stdout=subprocess.PIPE).communicate()` passes unvalidated `data['text']` to a shell and blocks waiting for `tidevice relay` to terminate. Using a validated port integer with an argument list (`['tidevice', 'relay', str(port), '9100']`, `shell=False`) avoids both shell injection and hanging requests.\n- **Globals initialized only under `__main__` ([app.py#L133-L140](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/app.py#L133-L140))**: `path`, `cmds`, `device`, and `client` are only defined when executed directly (`python3 app.py`), so running via `flask run` or a WSGI server raises `NameError` in route handlers.\n- **CORS option typo ([app.py#L12](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/app.py#L12))**: `support_crenditals=True` is misspelled (`supports_credentials`).\n- **`KeyError` risk in `_get_bundle_id` ([app.py#L18](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/app.py#L18))**: `info['CFBundleDisplayName']` assumes every installed bundle includes that key; `info.get('CFBundleDisplayName')` is safer.\n\n### 2. Frontend ([static/js/index.js](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/static/js/index.js) & [static/index.html](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/static/index.html))\n- **Duplicate keydown binding ([static/js/index.js#L63-L98](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/static/js/index.js#L63-L98))**: `$(\"#main-send\").keydown(...)` is registered inside `$(\"#main-send\").focus(...)`, so every focus event attaches another handler and sends duplicate `/send`, `/backspace`, or `/enter` requests.\n- **Mouse cleanup typo ([static/js/index.js#L37](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/static/js/index.js#L37), [L58](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/static/js/index.js#L58))**: `div1.onmouup = null;` is misspelled (instead of `div1.onmouseup = null;`).\n- **Response `dataType` & hardcoded origin ([static/js/index.js#L29-L111](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/static/js/index.js#L29-L111))**: Requests specify `dataType: 'json'` even though [app.py](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/app.py) returns plain text strings, and all URLs hardcode `http://localhost:5000/...` instead of relative paths.\n- **HTML form labels & slider default ([static/index.html#L51-L60](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/static/index.html#L51-L60))**: `<label for=\"exampleInputEmail1\">` and `<label for=\"resize\">` do not match `#main-send` and `#size-range`, and `#size-range` lacks `value=\"50\"` to match the initial `50%` size/text.\n\n### 3. Packaging & Docs ([README.md](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/README.md), [screenshot/requirements.txt](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/screenshot/requirements.txt), [device.json](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/device.json))\n- **Requirements location & missing `tidevice`**: [README.md#L23](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/README.md#L23) references `pip3 install -r requirements.txt`, whereas the file is located at [screenshot/requirements.txt](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/screenshot/requirements.txt) and does not list `tidevice`.\n- **Unused config**: [device.json](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/device.json) is ignored in [.gitignore#L5](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/.gitignore#L5) yet tracked in git and not read by [app.py](https://github.com/w9f8r98rf8-glitch/ios-remote/blob/main/app.py).\n\nWould you like me to fix any of these issues, or review/implement one of the `## TODO` features next?",
+      "status": "completed",
+      "model": "gemini-4-hydrogen-high",
+      "client_type": "gemini-bridge",
+      "parent_message_id": "62372100-0638-4248-be7a-ccddf9bd8fdc",
+      "created_at": "2026-12-03T16:41:32.471Z",
+      "sender": "macOS",
+      "is_cancelled": false
+    },
+    {
+      "id": "bbcb64ec-238e-485f-bf62-220e0b1acd91",
+      "role": "user",
+      "content": "fix the issues",
+      "status": "pending",
+      "model": "gemini-4-hydrogen-high",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-03T16:41:46.642Z",
+      "sender": "ios",
+      "is_cancelled": false
     }
   ]
 }

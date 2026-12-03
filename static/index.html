@@ -48,15 +48,15 @@
             <hr>
             <form role="form">
                 <div class="form-group">
-                    <label for="exampleInputEmail1">Send keys &#9997;</label>
+                    <label for="main-send">Send keys &#9997;</label>
                     <textarea id="main-send" cols="20" rows="5"></textarea>
                     <p class="help-block">Press [Ctrl+Enter] to send; [Ctrl+Backspace] to delete; [Shift+Enter] to
                         insert a newline;</p>
                 </div>
             </form>
             <hr>
-            <label for="resize" id="resize">Resize Source &#127899;</label>
-            <input type="range" id="size-range">
+            <label for="size-range" id="resize">Resize Source &#127899;</label>
+            <input type="range" id="size-range" min="10" max="100" value="50">
             <p class="help-block" id="size-value">Source Size: 50%</p>
         </div>
     </div>

@@ -22,7 +22,7 @@ class TestFrontendContracts(unittest.TestCase):
             cls.js = fh.read()
 
     def test_all_ajax_endpoints_in_js_are_registered_in_flask_app(self):
-        urls = set(re.findall(r"http://localhost:5000(/[a-zA-Z0-9_-]+)", self.js))
+        urls = set(re.findall(r"postAction\(\s*['\"](/[a-zA-Z0-9_-]+)['\"]", self.js))
         self.assertTrue(urls, "Expected AJAX endpoints in static/js/index.js")
 
         client = app_module.app.test_client()
