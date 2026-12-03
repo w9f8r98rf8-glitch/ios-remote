@@ -3,6 +3,19 @@
   "name": "Add tests for the main features",
   "createdAt": "2026-12-03T16:35:48.097Z",
   "filename": "44603773-a0c2-4a74-8130-cbab835688a9.json",
-  "geminiStarted": false,
-  "messages": []
+  "geminiStarted": true,
+  "messages": [
+    {
+      "id": "a20f803e-3396-4e80-bc71-4df1cf163f24",
+      "role": "user",
+      "content": "Add tests for the main features",
+      "status": "pending",
+      "model": "gemini-4-hydrogen-high",
+      "client_type": "gemini-bridge",
+      "parent_message_id": null,
+      "created_at": "2026-12-03T16:35:49.961Z",
+      "sender": "ios",
+      "is_cancelled": false
+    }
+  ]
 }
